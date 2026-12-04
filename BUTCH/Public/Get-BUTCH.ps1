@@ -4,12 +4,13 @@
         Displays the current BUTCH module variables and initialization state.
 
     .DESCRIPTION
-        This function returns a custom object containing the current values of the module-scoped variables
-        (Username, and initialization status). For security reasons, the password is not displayed.
+        This function returns a custom object containing the BUTCH module version and the current values
+        of the module-scoped variables (Username, paths, SimulateActivity defaults, and initialization status).
+        For security reasons, the password is not displayed.
 
     .EXAMPLE
         Get-BUTCH
-        Returns the current module state.
+        Returns the module version and current initialization state.
 
     .INPUTS
         None
@@ -19,8 +20,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.12.4 11:15
-        Version: 2026.12.4.2
+        Release: 2026.12.4 11:25
+        Version: 2026.12.4.3
         License: MIT
         This function is a part of the BUTCH PowerShell module.
         
@@ -33,18 +34,37 @@
     param()
 
     BEGIN {
-
+        $moduleVersion = $null
+        if ($MyInvocation.MyCommand.Module -and $MyInvocation.MyCommand.Module.Version -and ($MyInvocation.MyCommand.Module.Version.ToString() -ne '0.0')) {
+            $moduleVersion = $MyInvocation.MyCommand.Module.Version.ToString()
+        }
+        else {
+            $psdPath = Join-Path (Split-Path -Path $PSScriptRoot -Parent) 'BUTCH.psd1'
+            if (Test-Path $psdPath) {
+                try {
+                    $psdData = Import-PowerShellDataFile -Path $psdPath
+                    if ($psdData -and $psdData.ModuleVersion) {
+                        $moduleVersion = [string]$psdData.ModuleVersion
+                    }
+                }
+                catch {}
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace($moduleVersion)) {
+            $moduleVersion = 'unknown'
+        }
     }
 
     PROCESS {
         $isInit = Get-Variable -Name 'BUTCH_IsInitialized' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
         if ($isInit -eq $true) {
             [PSCustomObject]@{
-                IsInitialized           = $true
-                Username                = Get-Variable -Name 'BUTCH_Username' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                HasPassword             = [bool](Get-Variable -Name 'BUTCH_Password' -Scope Script -ValueOnly -ErrorAction SilentlyContinue)
-                HashDestinationPath     = Get-Variable -Name 'BUTCH_HashDestinationPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                TranscriptPath          = Get-Variable -Name 'BUTCH_TranscriptPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                ModuleVersion                  = $moduleVersion
+                IsInitialized                  = $true
+                Username                       = Get-Variable -Name 'BUTCH_Username' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                HasPassword                    = [bool](Get-Variable -Name 'BUTCH_Password' -Scope Script -ValueOnly -ErrorAction SilentlyContinue)
+                HashDestinationPath            = Get-Variable -Name 'BUTCH_HashDestinationPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                TranscriptPath                 = Get-Variable -Name 'BUTCH_TranscriptPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 ADAccountPath                  = Get-Variable -Name 'BUTCH_ADAccountPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 MailTemplate                   = Get-Variable -Name 'BUTCH_MailTemplate' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 Signature                      = Get-Variable -Name 'BUTCH_Signature' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
@@ -60,6 +80,7 @@
         }
         else {
             [PSCustomObject]@{
+                ModuleVersion = $moduleVersion
                 IsInitialized = [bool]$isInit
             }
         }
