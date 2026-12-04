@@ -16,8 +16,10 @@
         Forces the reinstallation even if the local version matches or is newer than the remote one.
 
     .PARAMETER AllUsers
-        Checks for the version installed machine-wide (for all users) and updates it in that scope.
-        Requires administrative privileges for the installation step.
+        Checks for and installs/updates the module machine-wide in the shared AllUsers path
+        (C:\Program Files\WindowsPowerShell\Modules), making it available to all users in both
+        Windows PowerShell 5.1 and PowerShell 7. Requires administrative privileges (or UAC elevation).
+        Combine with -Force to force reinstallation for all users even if the version is already up to date.
 
     .PARAMETER WhatIf
         Shows what would happen if the update ran without actually performing the update.
@@ -35,7 +37,12 @@
     .EXAMPLE
         Update-BUTCH -AllUsers
 
-        Updates the machine-wide installation of the BUTCH module (requires Administrator).
+        Installs or updates the machine-wide installation of the BUTCH module for all users.
+
+    .EXAMPLE
+        Update-BUTCH -AllUsers -Force
+
+        Forces installation/reinstallation of the BUTCH module for all users (PS 5.1 and PS 7) regardless of version comparison.
 
     .EXAMPLE
         Update-BUTCH -WhatIf
@@ -50,8 +57,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.11.25 15:35
-        Version: 2026.11.25.3
+        Release: 2026.12.4 12:15
+        Version: 2026.12.4.6
         License: MIT
         This function is a part of the BUTCH PowerShell module.
 
@@ -70,13 +77,15 @@
     }
 
     PROCESS {
-        # --- Wersja lokalna ---
+        # --- Local version ---
         $localModuleQuery = Get-Module -Name 'BUTCH' -ListAvailable
 
         if ($AllUsers) {
-            # Filtruj tylko do ścieżek systemowych
-            $localModuleQuery = $localModuleQuery | Where-Object { 
-                $_.Path -match 'Program Files' -or $_.Path -match 'System32' 
+            # Check the shared AllUsers path visible to both PS 5.1 and PS 7
+            $programFiles64 = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+            $sharedAllUsersPath = Join-Path $programFiles64 'WindowsPowerShell\Modules'
+            $localModuleQuery = $localModuleQuery | Where-Object {
+                $_.Path -like "$sharedAllUsersPath*"
             }
         }
 
@@ -87,11 +96,13 @@
         if ($localModule) {
             $localVersion = $localModule.Version
             Write-Host "Local  version : " -NoNewline
-            Write-Host "$localVersion" -ForegroundColor Cyan
+            Write-Host "$localVersion" -ForegroundColor Cyan -NoNewline
+            Write-Host " ($($localModule.ModuleBase))" -ForegroundColor DarkGray
         }
         else {
+            $scopeLabel = if ($AllUsers) { "not installed in AllUsers ($sharedAllUsersPath)" } else { "not installed" }
             Write-Host "Local  version : " -NoNewline
-            Write-Host "not installed" -ForegroundColor Yellow
+            Write-Host $scopeLabel -ForegroundColor Yellow
             $localVersion = [Version]'0.0.0.0'
         }
 

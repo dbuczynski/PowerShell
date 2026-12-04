@@ -70,8 +70,8 @@
 
 .NOTES
     Author: DanielBuczynski@gmail.com
-    Release: 2026.05.09 10:00
-    Version: 2026.05.09.04
+    Release: 2026.12.4 12:15
+    Version: 2026.12.4.6
     License: MIT
 
 .LINK
@@ -121,10 +121,20 @@ $tempExt = Join-Path $env:TEMP "BUTCH_Extracted"
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 if ($AllUsers) {
-    # Ścieżka globalna: Program Files\PowerShell\Modules lub Windows\System32\WindowsPowerShell\...
-    $targetModulePath = ($env:PSModulePath -split [System.IO.Path]::PathSeparator) |
-    Where-Object { $_ -match 'Program Files' -or $_ -match 'System32' } |
-    Select-Object -First 1
+    # Prefer the shared machine-wide path (C:\Program Files\WindowsPowerShell\Modules)
+    # which is visible to ALL users in BOTH Windows PowerShell 5.1 and PowerShell 7.
+    $psModulePaths = $env:PSModulePath -split [System.IO.Path]::PathSeparator
+    $programFiles64 = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+    $sharedAllUsersPath = Join-Path $programFiles64 'WindowsPowerShell\Modules'
+
+    if ($psModulePaths -contains $sharedAllUsersPath) {
+        $targetModulePath = $sharedAllUsersPath
+    }
+    else {
+        $targetModulePath = $psModulePaths |
+            Where-Object { $_ -match 'Program Files' -or $_ -match 'System32' } |
+            Select-Object -First 1
+    }
     if (-not $targetModulePath) {
         Write-Error "Could not determine a machine-wide Modules path from `$env:PSModulePath."
         return
@@ -219,7 +229,7 @@ catch {
     }
     else {
         # --- Instalacja bezpośrednia (admin lub CurrentUser) ---
-        if (-not (Test-Path $moduleRootPath)) { New-Item -ItemType Directory -Path $moduleRootPath | Out-Null }
+        if (-not (Test-Path $moduleRootPath)) { New-Item -ItemType Directory -Path $moduleRootPath -Force | Out-Null }
         if (Test-Path $modulePath) { Remove-Item $modulePath -Recurse -Force -ErrorAction SilentlyContinue }
         Copy-Item -Path $sourceModulePath -Destination $modulePath -Recurse -Force
         Get-ChildItem -Path $modulePath -Recurse | Unblock-File -ErrorAction SilentlyContinue
