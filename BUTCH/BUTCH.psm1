@@ -26,8 +26,8 @@
 
 .NOTES
     Author:   Daniel Buczynski <DanielBuczynski@gmail.com>
-    Release:  2026.12.4 11:40
-    Version:  2026.12.4.4
+    Release:  2026.12.4 11:42
+    Version:  2026.12.4.5
     License:  MIT
     Source:   https://github.com/dbuczynski/PowerShell
 

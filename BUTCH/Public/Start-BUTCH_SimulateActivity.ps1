@@ -95,8 +95,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.12.4 11:40
-        Version: 2026.12.4.4
+        Release: 2026.12.4 11:42
+        Version: 2026.12.4.5
         License: MIT
         This function is a part of the BUTCH PowerShell module.
 
@@ -191,7 +191,7 @@
 
         # Query CIM for any processes running the background worker marker
         try {
-            $cimProcs = Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe' OR Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
+            $cimProcs = Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe' OR Name = 'powershell.exe'" -Verbose:$false -ErrorAction SilentlyContinue |
                 Where-Object {
                     ($_.ProcessId -ne $PID) -and (
                         ($_.CommandLine -like "*$workerMarker*") -or
@@ -979,6 +979,25 @@ function Invoke-EdgeTabRefresh {
 }
 '@
 
+    function Write-StartupVerboseConfig {
+        param([string]$Mode)
+        $daysLabel  = if ([string]::IsNullOrWhiteSpace($SimulateOnDays))  { 'All (no restriction)' } else { $SimulateOnDays }
+        $hoursLabel = if ([string]::IsNullOrWhiteSpace($SimulateOnHours)) { 'All (no restriction)' } else { $SimulateOnHours }
+        $urlLabel   = if ([string]::IsNullOrWhiteSpace($URL))             { '(none)' }               else { $URL }
+
+        Write-Verbose "Start-BUTCH_SimulateActivity configuration:"
+        Write-Verbose "  Mode            : $Mode"
+        Write-Verbose "  MaxIdleSeconds  : $MaxIdleSeconds"
+        Write-Verbose "  SimulateOnDays  : $daysLabel"
+        Write-Verbose "  SimulateOnHours : $hoursLabel"
+        Write-Verbose "  Beep            : $([bool]$Beep)"
+        Write-Verbose "  Refresh         : $([bool]$Refresh)"
+        if ($Refresh) {
+            Write-Verbose "  RefreshEvery    : $RefreshEvery"
+            Write-Verbose "  URL             : $urlLabel"
+        }
+    }
+
     # Handle -Background: Run in background if not already running
     if ($Background) {
         $runningPids = Get-BackgroundInstances
@@ -994,6 +1013,8 @@ function Invoke-EdgeTabRefresh {
         if ([string]::IsNullOrWhiteSpace($SimulateOnHours)) {
             $SimulateOnHours = '8-15'
         }
+
+        Write-StartupVerboseConfig -Mode 'Background'
 
         if (-not (Test-Path $pidDir)) {
             New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
@@ -1217,6 +1238,8 @@ finally {
         Write-Warning "A background instance of Start-BUTCH_SimulateActivity is already running (PID: $($runningPids -join ', '))."
     }
 
+    Write-StartupVerboseConfig -Mode 'Foreground'
+
     if ($Refresh) {
         . ([scriptblock]::Create($edgeHelperCode))
     }
@@ -1315,14 +1338,8 @@ finally {
 
                     if ($isRefreshReset) {
                         try {
-                            $wasFound = Invoke-EdgeTabRefresh -TargetUrl $URL
+                            Invoke-EdgeTabRefresh -TargetUrl $URL | Out-Null
                             $refreshCount++
-                            if ($wasFound) {
-                                Write-Verbose "Refreshed existing Edge tab (Default profile) for URL: $URL"
-                            }
-                            else {
-                                Write-Verbose "Opened new Edge window (Default profile, primary screen) for URL: $URL"
-                            }
                         }
                         catch {
                             Write-Warning "Failed to refresh Edge URL '$URL': $_"
