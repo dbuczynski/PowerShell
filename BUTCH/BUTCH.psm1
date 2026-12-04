@@ -26,8 +26,8 @@
 
 .NOTES
     Author:   Daniel Buczynski <DanielBuczynski@gmail.com>
-    Release:  2026.12.4 12:15
-    Version:  2026.12.4.6
+    Release:  2026.12.4 12:40
+    Version:  2026.12.4.7
     License:  MIT
     Source:   https://github.com/dbuczynski/PowerShell
 
@@ -53,6 +53,8 @@ $script:BUTCH_SimulateActivityRefreshEvery = 3
 $script:BUTCH_SimulateActivityRefresh = $false
 $script:BUTCH_SimulateActivityMaxIdleSeconds = 60
 $script:BUTCH_SimulateActivityBackground = $false
+$script:BUTCH_SimulateActivityOnDays = $null
+$script:BUTCH_SimulateActivityOnHours = $null
 $script:BUTCH_InitializedAt = $null
 $script:BUTCH_IsInitializedFromPrompt = $false
 
@@ -77,6 +79,8 @@ function Read-BUTCH_Profile {
         $simRefresh = if ($data.PSObject.Properties['SimulateActivityRefresh'])        { [bool]$data.SimulateActivityRefresh } else { $false }
         $simMaxIdle = if ($data.PSObject.Properties['SimulateActivityMaxIdleSeconds'] -and ([int]$data.SimulateActivityMaxIdleSeconds -ge 1)) { [int]$data.SimulateActivityMaxIdleSeconds } else { 60 }
         $simBg      = if ($data.PSObject.Properties['SimulateActivityBackground'])     { [bool]$data.SimulateActivityBackground } else { $false }
+        $simDays    = if ($data.PSObject.Properties['SimulateActivityOnDays'])         { [string]$data.SimulateActivityOnDays } else { '1-5' }
+        $simHours   = if ($data.PSObject.Properties['SimulateActivityOnHours'])        { [string]$data.SimulateActivityOnHours } else { '8-16' }
 
         return [PSCustomObject]@{
             Username                       = [string]$data.Username
@@ -92,6 +96,8 @@ function Read-BUTCH_Profile {
             SimulateActivityRefresh        = $simRefresh
             SimulateActivityMaxIdleSeconds = $simMaxIdle
             SimulateActivityBackground     = $simBg
+            SimulateActivityOnDays         = $simDays
+            SimulateActivityOnHours        = $simHours
         }
     }
     catch {
@@ -130,6 +136,8 @@ if ($null -ne $__butchProfile) {
     $script:BUTCH_SimulateActivityRefresh = $__butchProfile.SimulateActivityRefresh
     $script:BUTCH_SimulateActivityMaxIdleSeconds = $__butchProfile.SimulateActivityMaxIdleSeconds
     $script:BUTCH_SimulateActivityBackground = $__butchProfile.SimulateActivityBackground
+    $script:BUTCH_SimulateActivityOnDays = $__butchProfile.SimulateActivityOnDays
+    $script:BUTCH_SimulateActivityOnHours = $__butchProfile.SimulateActivityOnHours
     $script:BUTCH_IsInitialized = $true
     [datetime]$script:BUTCH_InitializedAt = Get-Date
     [bool]$script:BUTCH_IsInitializedFromPrompt = $false

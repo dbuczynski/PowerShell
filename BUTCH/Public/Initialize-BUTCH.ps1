@@ -52,6 +52,12 @@
     .PARAMETER SimulateActivityBackground
         Default setting for running Start-BUTCH_SimulateActivity in the background when -Background is omitted. Defaults to $false.
 
+    .PARAMETER SimulateActivityOnDays
+        Default days of the week schedule for Start-BUTCH_SimulateActivity (1=Monday .. 7=Sunday, e.g., '1-5' or '1,3-4,7'). Defaults to '1-5'.
+
+    .PARAMETER SimulateActivityOnHours
+        Default hours of the day schedule for Start-BUTCH_SimulateActivity (0..23, e.g., '8-16' or '8-10,12-16'). Defaults to '8-16'.
+
     .PARAMETER Silent
         Runs initialization without interactive prompts. Required values are taken from parameters
         or resolved from previous run / saved profile.
@@ -87,8 +93,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.12.4 11:15
-        Version: 2026.12.4.2
+        Release: 2026.12.4 12:40
+        Version: 2026.12.4.7
         License: MIT
         This function is a part of the BUTCH PowerShell module.
         
@@ -139,6 +145,12 @@
         [switch]$SimulateActivityBackground = $false,
 
         [Parameter()]
+        [string]$SimulateActivityOnDays = '1-5',
+
+        [Parameter()]
+        [string]$SimulateActivityOnHours = '8-16',
+
+        [Parameter()]
         [switch]$Silent,
 
         [Parameter()]
@@ -154,6 +166,8 @@
         $defaultSimRefresh     = $false
         $defaultSimMaxIdle     = 60
         $defaultSimBackground  = $false
+        $defaultSimOnDays      = '1-5'
+        $defaultSimOnHours     = '8-16'
 
         function Read-YesNoPrompt {
             param([string]$Label, [bool]$CurrentValue)
@@ -204,6 +218,10 @@
                 $pSimRefresh = if ($rawProfile.PSObject.Properties['SimulateActivityRefresh'])        { [bool]$rawProfile.SimulateActivityRefresh } else { $null }
                 $pSimMaxIdle = if ($rawProfile.PSObject.Properties['SimulateActivityMaxIdleSeconds'] -and ([int]$rawProfile.SimulateActivityMaxIdleSeconds -ge 1)) { [int]$rawProfile.SimulateActivityMaxIdleSeconds } else { $null }
                 $pSimBg      = if ($rawProfile.PSObject.Properties['SimulateActivityBackground'])     { [bool]$rawProfile.SimulateActivityBackground } else { $null }
+                $pSimHasDays = [bool]$rawProfile.PSObject.Properties['SimulateActivityOnDays']
+                $pSimDays    = if ($pSimHasDays) { [string]$rawProfile.SimulateActivityOnDays } else { $null }
+                $pSimHasHrs  = [bool]$rawProfile.PSObject.Properties['SimulateActivityOnHours']
+                $pSimHours   = if ($pSimHasHrs)  { [string]$rawProfile.SimulateActivityOnHours } else { $null }
 
                 $prevProfile = [PSCustomObject]@{
                     Username                       = [string]$rawProfile.Username
@@ -219,6 +237,10 @@
                     SimulateActivityRefresh        = $pSimRefresh
                     SimulateActivityMaxIdleSeconds = $pSimMaxIdle
                     SimulateActivityBackground     = $pSimBg
+                    SimulateActivityHasOnDays      = $pSimHasDays
+                    SimulateActivityOnDays         = $pSimDays
+                    SimulateActivityHasOnHours     = $pSimHasHrs
+                    SimulateActivityOnHours        = $pSimHours
                 }
             }
             catch {}
@@ -321,6 +343,22 @@
             $defaultSimBackground
         }
 
+        $prevSimOnDays = if ($isMemInit) {
+            $script:BUTCH_SimulateActivityOnDays
+        } elseif ($prevProfile -and $prevProfile.SimulateActivityHasOnDays) {
+            $prevProfile.SimulateActivityOnDays
+        } else {
+            $defaultSimOnDays
+        }
+
+        $prevSimOnHours = if ($isMemInit) {
+            $script:BUTCH_SimulateActivityOnHours
+        } elseif ($prevProfile -and $prevProfile.SimulateActivityHasOnHours) {
+            $prevProfile.SimulateActivityOnHours
+        } else {
+            $defaultSimOnHours
+        }
+
         # Resolve effective values before prompts/silent execution (explicit CLI params take priority)
         $resolvedSimUrl        = if ($PSBoundParameters.ContainsKey('SimulateActivityURL'))            { $SimulateActivityURL } else { $prevSimUrl }
         $resolvedSimBeep       = if ($PSBoundParameters.ContainsKey('SimulateActivityBeep'))           { [bool]$SimulateActivityBeep } else { $prevSimBeep }
@@ -328,6 +366,8 @@
         $resolvedSimRefresh    = if ($PSBoundParameters.ContainsKey('SimulateActivityRefresh'))        { [bool]$SimulateActivityRefresh } else { $prevSimRefresh }
         $resolvedSimMaxIdle    = if ($PSBoundParameters.ContainsKey('SimulateActivityMaxIdleSeconds')) { [int]$SimulateActivityMaxIdleSeconds } else { $prevSimMaxIdle }
         $resolvedSimBackground = if ($PSBoundParameters.ContainsKey('SimulateActivityBackground'))     { [bool]$SimulateActivityBackground } else { $prevSimBackground }
+        $resolvedSimOnDays     = if ($PSBoundParameters.ContainsKey('SimulateActivityOnDays'))         { $SimulateActivityOnDays } else { $prevSimOnDays }
+        $resolvedSimOnHours    = if ($PSBoundParameters.ContainsKey('SimulateActivityOnHours'))        { $SimulateActivityOnHours } else { $prevSimOnHours }
 
         if ($Silent) {
             if (-not $Credential) {
@@ -358,6 +398,8 @@
             $SimulateActivityRefresh        = [switch]$resolvedSimRefresh
             $SimulateActivityMaxIdleSeconds = $resolvedSimMaxIdle
             $SimulateActivityBackground     = [switch]$resolvedSimBackground
+            $SimulateActivityOnDays         = $resolvedSimOnDays
+            $SimulateActivityOnHours        = $resolvedSimOnHours
         }
         else {
             Write-Host "--- BUTCH Module Initialization ---" -ForegroundColor Cyan
@@ -508,6 +550,52 @@
             # SimulateActivityBackground
             $SimulateActivityBackground = [switch](Read-YesNoPrompt -Label "Enable SimulateActivityBackground by default?" -CurrentValue $resolvedSimBackground)
 
+            # SimulateActivityOnDays
+            if (-not [string]::IsNullOrWhiteSpace($resolvedSimOnDays)) {
+                $inputSimDays = Read-Host "Provide SimulateActivityOnDays [$resolvedSimOnDays] (Enter = keep, 'clear' = remove)"
+                if ([string]::IsNullOrWhiteSpace($inputSimDays)) {
+                    $SimulateActivityOnDays = $resolvedSimOnDays
+                }
+                elseif ($inputSimDays.Trim() -in @('none', 'clear', '$null', '""', "''")) {
+                    $SimulateActivityOnDays = $null
+                }
+                else {
+                    $SimulateActivityOnDays = $inputSimDays.Trim()
+                }
+            }
+            else {
+                $inputSimDays = Read-Host "Provide SimulateActivityOnDays (e.g. 1-5 or 1,3-4,7) (Optional)"
+                if (-not [string]::IsNullOrWhiteSpace($inputSimDays)) {
+                    $SimulateActivityOnDays = $inputSimDays.Trim()
+                }
+                else {
+                    $SimulateActivityOnDays = $null
+                }
+            }
+
+            # SimulateActivityOnHours
+            if (-not [string]::IsNullOrWhiteSpace($resolvedSimOnHours)) {
+                $inputSimHours = Read-Host "Provide SimulateActivityOnHours [$resolvedSimOnHours] (Enter = keep, 'clear' = remove)"
+                if ([string]::IsNullOrWhiteSpace($inputSimHours)) {
+                    $SimulateActivityOnHours = $resolvedSimOnHours
+                }
+                elseif ($inputSimHours.Trim() -in @('none', 'clear', '$null', '""', "''")) {
+                    $SimulateActivityOnHours = $null
+                }
+                else {
+                    $SimulateActivityOnHours = $inputSimHours.Trim()
+                }
+            }
+            else {
+                $inputSimHours = Read-Host "Provide SimulateActivityOnHours (e.g. 8-16 or 8-10,12-16) (Optional)"
+                if (-not [string]::IsNullOrWhiteSpace($inputSimHours)) {
+                    $SimulateActivityOnHours = $inputSimHours.Trim()
+                }
+                else {
+                    $SimulateActivityOnHours = $null
+                }
+            }
+
             # Credential
             if ($Credential) {
                 $username = $Credential.UserName
@@ -561,6 +649,8 @@
             $script:BUTCH_SimulateActivityRefresh        = [bool]$SimulateActivityRefresh
             $script:BUTCH_SimulateActivityMaxIdleSeconds = [int]$SimulateActivityMaxIdleSeconds
             $script:BUTCH_SimulateActivityBackground     = [bool]$SimulateActivityBackground
+            $script:BUTCH_SimulateActivityOnDays         = $SimulateActivityOnDays
+            $script:BUTCH_SimulateActivityOnHours        = $SimulateActivityOnHours
             [datetime]$script:BUTCH_InitializedAt        = Get-Date
             [bool]$script:BUTCH_IsInitializedFromPrompt  = (-not $Silent)
             $script:BUTCH_IsInitialized                  = $true
@@ -598,6 +688,8 @@
                 SimulateActivityRefresh        = $script:BUTCH_SimulateActivityRefresh
                 SimulateActivityMaxIdleSeconds = $script:BUTCH_SimulateActivityMaxIdleSeconds
                 SimulateActivityBackground     = $script:BUTCH_SimulateActivityBackground
+                SimulateActivityOnDays         = $script:BUTCH_SimulateActivityOnDays
+                SimulateActivityOnHours        = $script:BUTCH_SimulateActivityOnHours
                 SavedAt                        = (Get-Date -Format 'o')
             } | ConvertTo-Json | Set-Content -Path $profilePath -Encoding UTF8
 

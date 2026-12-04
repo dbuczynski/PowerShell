@@ -20,8 +20,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.12.4 11:25
-        Version: 2026.12.4.3
+        Release: 2026.12.4 12:40
+        Version: 2026.12.4.7
         License: MIT
         This function is a part of the BUTCH PowerShell module.
         
@@ -74,6 +74,8 @@
                 SimulateActivityRefresh        = Get-Variable -Name 'BUTCH_SimulateActivityRefresh' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 SimulateActivityMaxIdleSeconds = Get-Variable -Name 'BUTCH_SimulateActivityMaxIdleSeconds' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 SimulateActivityBackground     = Get-Variable -Name 'BUTCH_SimulateActivityBackground' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityOnDays         = Get-Variable -Name 'BUTCH_SimulateActivityOnDays' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityOnHours        = Get-Variable -Name 'BUTCH_SimulateActivityOnHours' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 InitializedAt                  = Get-Variable -Name 'BUTCH_InitializedAt' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 IsInitializedFromPrompt        = Get-Variable -Name 'BUTCH_IsInitializedFromPrompt' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
             }

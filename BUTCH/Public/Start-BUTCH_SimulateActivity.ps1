@@ -30,14 +30,12 @@
     .PARAMETER SimulateOnDays
         Days of the week to simulate activity where 1=Monday through 7=Sunday.
         Supports single days, ranges, and comma-separated lists (e.g., '1,3-4,7' or '1-5').
-        Defaults to '1-5' (Monday to Friday) when running in background mode.
-        If omitted in foreground mode, day filtering is ignored.
+        If omitted, inherits SimulateActivityOnDays from Initialize-BUTCH when configured, or defaults to '1-5' in background mode (ignored in foreground if not configured).
 
     .PARAMETER SimulateOnHours
         Hours of the day (0..23) to simulate activity.
-        Supports single hours, ranges, and comma-separated lists (e.g., '8-10,12-16' or '8-15' covering 08:00 to 15:59).
-        Defaults to '8-15' when running in background mode.
-        If omitted in foreground mode, hour filtering is ignored.
+        Supports single hours, ranges, and comma-separated lists (e.g., '8-10,12-16' or '8-16' covering 08:00 to 16:59).
+        If omitted, inherits SimulateActivityOnHours from Initialize-BUTCH when configured, or defaults to '8-15' in background mode (ignored in foreground if not configured).
 
     .PARAMETER Refresh
         Enables periodic refreshing of the exact webpage specified by -URL in Microsoft Edge (Default profile only).
@@ -95,8 +93,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.12.4 11:42
-        Version: 2026.12.4.5
+        Release: 2026.12.4 12:40
+        Version: 2026.12.4.7
         License: MIT
         This function is a part of the BUTCH PowerShell module.
 
@@ -252,6 +250,8 @@
     $initSimRefresh = Get-Variable -Name 'BUTCH_SimulateActivityRefresh'        -Scope Script -ValueOnly -ErrorAction SilentlyContinue
     $initSimMaxIdle = Get-Variable -Name 'BUTCH_SimulateActivityMaxIdleSeconds' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
     $initSimBg      = Get-Variable -Name 'BUTCH_SimulateActivityBackground'     -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $initSimDays    = Get-Variable -Name 'BUTCH_SimulateActivityOnDays'         -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $initSimHours   = Get-Variable -Name 'BUTCH_SimulateActivityOnHours'        -Scope Script -ValueOnly -ErrorAction SilentlyContinue
 
     if (-not $PSBoundParameters.ContainsKey('URL') -and -not [string]::IsNullOrWhiteSpace($initSimUrl)) {
         $URL = [string]$initSimUrl
@@ -270,6 +270,12 @@
     }
     if (-not $PSBoundParameters.ContainsKey('Background') -and ($null -ne $initSimBg)) {
         $Background = [switch]([bool]$initSimBg)
+    }
+    if (-not $PSBoundParameters.ContainsKey('SimulateOnDays') -and -not [string]::IsNullOrWhiteSpace($initSimDays)) {
+        $SimulateOnDays = [string]$initSimDays
+    }
+    if (-not $PSBoundParameters.ContainsKey('SimulateOnHours') -and -not [string]::IsNullOrWhiteSpace($initSimHours)) {
+        $SimulateOnHours = [string]$initSimHours
     }
 
     # Validate -Refresh and -URL parameters
