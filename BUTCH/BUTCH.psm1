@@ -10,7 +10,7 @@
       - BitLocker recovery key retrieval from Active Directory (Get-BUTCH_BitLockerRecoveryKey)
       - Active Directory user group membership retrieval (Get-BUTCH_UserMembership)
       - Administrative AD account provisioning (New-BUTCH_ADAccount)
-      - System sleep and lock prevention (Keep-BUTCH_SystemAwake)
+      - Activity simulation, sleep prevention, and Edge auto-refresh (Start-BUTCH_SimulateActivity, Stop-BUTCH_SimulateActivity)
       - Secure file distribution with hash verification (Export-BUTCH_FileHash)
       - Structured transcript / session logging (Start-BUTCH_Transcript)
       - Module lifecycle management (Initialize-BUTCH, Clear-BUTCH, Update-BUTCH)
@@ -26,8 +26,8 @@
 
 .NOTES
     Author:   Daniel Buczynski <DanielBuczynski@gmail.com>
-    Release:  2026.11.25 16:20
-    Version:  2026.11.25.5
+    Release:  2026.12.4 10:10
+    Version:  2026.12.4.1
     License:  MIT
     Source:   https://github.com/dbuczynski/PowerShell
 
@@ -174,7 +174,8 @@ Write-Information -InformationAction Continue "${BrightYellow}Update-BUTCH ${Res
 Write-Information -InformationAction Continue "${BrightYellow}Get-BUTCH_BitLockerRecoveryKey ${Reset} "
 Write-Information -InformationAction Continue "${BrightYellow}Get-BUTCH_UserMembership ${Reset} "
 Write-Information -InformationAction Continue "${BrightYellow}New-BUTCH_ADAccount ${Reset} "
-Write-Information -InformationAction Continue "${BrightYellow}Keep-BUTCH_SystemAwake ${Reset} "
+Write-Information -InformationAction Continue "${BrightYellow}Start-BUTCH_SimulateActivity ${Reset} "
+Write-Information -InformationAction Continue "${BrightYellow}Stop-BUTCH_SimulateActivity ${Reset} "
 Write-Information -InformationAction Continue "${BrightYellow}Start-BUTCH_Transcript ${Reset} "
 Write-Information -InformationAction Continue "${BrightYellow}Test-BUTCH_AdCredentials ${Reset} "
 Write-Information -InformationAction Continue "${Cyan}============================================================ ${Reset}" # -ForegroundColor Cyan
@@ -202,7 +203,8 @@ Export-ModuleMember -Function @(
     'New-BUTCH_RandomPassword',
     'Get-BUTCH_RemoteAdministrator',
     'Get-BUTCH_UserMembership',
-    'Keep-BUTCH_SystemAwake',
+    'Start-BUTCH_SimulateActivity',
+    'Stop-BUTCH_SimulateActivity',
     'New-BUTCH_ADAccount'
 ) -Alias @(
     'Init-BUTCH',

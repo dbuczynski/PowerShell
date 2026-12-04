@@ -4,10 +4,10 @@
     Author               = "Daniel Buczynski <DanielBuczynski@gmail.com>"
     CompanyName          = "githhub.com/dbuczynski"
     Description          = 'It does cool stuff for BUTCH.'
-    ModuleVersion        = "2026.11.25.5"
+    ModuleVersion        = "2026.12.4.1"
     PowerShellVersion    = "5.1"
     CompatiblePSEditions = @('Core', 'Desktop')
-    Copyright            = "© 2026 All rights reserved."
+    Copyright            = "(c) 2026 All rights reserved."
     FunctionsToExport    = @(
         'Initialize-BUTCH',
         'Clear-BUTCH',
@@ -20,7 +20,8 @@
         'New-BUTCH_RandomPassword',
         'Get-BUTCH_RemoteAdministrator',
         'Get-BUTCH_UserMembership',
-        'Keep-BUTCH_SystemAwake',
+        'Start-BUTCH_SimulateActivity',
+        'Stop-BUTCH_SimulateActivity',
         'New-BUTCH_ADAccount'
     )
     CmdletsToExport      = @()
@@ -44,7 +45,8 @@
         '.\Public\New-BUTCH_RandomPassword.ps1',
         '.\Public\Get-BUTCH_RemoteAdministrator.ps1',
         '.\Public\Get-BUTCH_UserMembership.ps1',
-        '.\Public\Keep-BUTCH_SystemAwake.ps1',
+        '.\Public\Start-BUTCH_SimulateActivity.ps1',
+        '.\Public\Stop-BUTCH_SimulateActivity.ps1',
         '.\Public\New-BUTCH_ADAccount.ps1'
     )
 }
