@@ -1,4 +1,4 @@
-function Get-BUTCH {
+﻿function Get-BUTCH {
     <#
     .SYNOPSIS
         Displays the current BUTCH module variables and initialization state.
@@ -19,8 +19,8 @@ function Get-BUTCH {
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.5.3 09:00
-        Version: 2026.5.11.4
+        Release: 2026.12.4 11:15
+        Version: 2026.12.4.2
         License: MIT
         This function is a part of the BUTCH PowerShell module.
         
@@ -45,11 +45,17 @@ function Get-BUTCH {
                 HasPassword             = [bool](Get-Variable -Name 'BUTCH_Password' -Scope Script -ValueOnly -ErrorAction SilentlyContinue)
                 HashDestinationPath     = Get-Variable -Name 'BUTCH_HashDestinationPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
                 TranscriptPath          = Get-Variable -Name 'BUTCH_TranscriptPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                ADAccountPath           = Get-Variable -Name 'BUTCH_ADAccountPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                MailTemplate            = Get-Variable -Name 'BUTCH_MailTemplate' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                Signature               = Get-Variable -Name 'BUTCH_Signature' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                InitializedAt           = Get-Variable -Name 'BUTCH_InitializedAt' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                IsInitializedFromPrompt = Get-Variable -Name 'BUTCH_IsInitializedFromPrompt' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                ADAccountPath                  = Get-Variable -Name 'BUTCH_ADAccountPath' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                MailTemplate                   = Get-Variable -Name 'BUTCH_MailTemplate' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                Signature                      = Get-Variable -Name 'BUTCH_Signature' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityURL            = Get-Variable -Name 'BUTCH_SimulateActivityURL' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityBeep           = Get-Variable -Name 'BUTCH_SimulateActivityBeep' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityRefreshEvery   = Get-Variable -Name 'BUTCH_SimulateActivityRefreshEvery' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityRefresh        = Get-Variable -Name 'BUTCH_SimulateActivityRefresh' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityMaxIdleSeconds = Get-Variable -Name 'BUTCH_SimulateActivityMaxIdleSeconds' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                SimulateActivityBackground     = Get-Variable -Name 'BUTCH_SimulateActivityBackground' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                InitializedAt                  = Get-Variable -Name 'BUTCH_InitializedAt' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                IsInitializedFromPrompt        = Get-Variable -Name 'BUTCH_IsInitializedFromPrompt' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
             }
         }
         else {

@@ -26,8 +26,8 @@
 
 .NOTES
     Author:   Daniel Buczynski <DanielBuczynski@gmail.com>
-    Release:  2026.12.4 10:10
-    Version:  2026.12.4.1
+    Release:  2026.12.4 11:15
+    Version:  2026.12.4.2
     License:  MIT
     Source:   https://github.com/dbuczynski/PowerShell
 
@@ -47,6 +47,12 @@ $script:BUTCH_TranscriptPath = $null
 $script:BUTCH_ADAccountPath = $null
 $script:BUTCH_MailTemplate = $null
 $script:BUTCH_Signature = $null
+$script:BUTCH_SimulateActivityURL = $null
+$script:BUTCH_SimulateActivityBeep = $false
+$script:BUTCH_SimulateActivityRefreshEvery = 3
+$script:BUTCH_SimulateActivityRefresh = $false
+$script:BUTCH_SimulateActivityMaxIdleSeconds = 60
+$script:BUTCH_SimulateActivityBackground = $false
 $script:BUTCH_InitializedAt = $null
 $script:BUTCH_IsInitializedFromPrompt = $false
 
@@ -65,14 +71,27 @@ function Read-BUTCH_Profile {
         $data = Get-Content $profilePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $securePassword = $data.PasswordEncrypted | ConvertTo-SecureString   # DPAPI — no key required
         $plainPassword = [System.Net.NetworkCredential]::new('', $securePassword).Password
+        $simUrl     = if ($data.PSObject.Properties['SimulateActivityURL'])            { [string]$data.SimulateActivityURL } else { $null }
+        $simBeep    = if ($data.PSObject.Properties['SimulateActivityBeep'])           { [bool]$data.SimulateActivityBeep } else { $false }
+        $simRefEv   = if ($data.PSObject.Properties['SimulateActivityRefreshEvery'] -and ([int]$data.SimulateActivityRefreshEvery -ge 1)) { [int]$data.SimulateActivityRefreshEvery } else { 3 }
+        $simRefresh = if ($data.PSObject.Properties['SimulateActivityRefresh'])        { [bool]$data.SimulateActivityRefresh } else { $false }
+        $simMaxIdle = if ($data.PSObject.Properties['SimulateActivityMaxIdleSeconds'] -and ([int]$data.SimulateActivityMaxIdleSeconds -ge 1)) { [int]$data.SimulateActivityMaxIdleSeconds } else { 60 }
+        $simBg      = if ($data.PSObject.Properties['SimulateActivityBackground'])     { [bool]$data.SimulateActivityBackground } else { $false }
+
         return [PSCustomObject]@{
-            Username            = [string]$data.Username
-            Password            = [string]$plainPassword
-            HashDestinationPath = [string]$data.HashDestinationPath
-            TranscriptPath      = [string]$data.TranscriptPath
-            ADAccountPath       = [string]$data.ADAccountPath
-            MailTemplate        = [string]$data.MailTemplate
-            Signature           = [string]$data.Signature
+            Username                       = [string]$data.Username
+            Password                       = [string]$plainPassword
+            HashDestinationPath            = [string]$data.HashDestinationPath
+            TranscriptPath                 = [string]$data.TranscriptPath
+            ADAccountPath                  = [string]$data.ADAccountPath
+            MailTemplate                   = [string]$data.MailTemplate
+            Signature                      = [string]$data.Signature
+            SimulateActivityURL            = $simUrl
+            SimulateActivityBeep           = $simBeep
+            SimulateActivityRefreshEvery   = $simRefEv
+            SimulateActivityRefresh        = $simRefresh
+            SimulateActivityMaxIdleSeconds = $simMaxIdle
+            SimulateActivityBackground     = $simBg
         }
     }
     catch {
@@ -105,6 +124,12 @@ if ($null -ne $__butchProfile) {
     $script:BUTCH_ADAccountPath = $__butchProfile.ADAccountPath
     $script:BUTCH_MailTemplate = $__butchProfile.MailTemplate
     $script:BUTCH_Signature = $__butchProfile.Signature
+    $script:BUTCH_SimulateActivityURL = $__butchProfile.SimulateActivityURL
+    $script:BUTCH_SimulateActivityBeep = $__butchProfile.SimulateActivityBeep
+    $script:BUTCH_SimulateActivityRefreshEvery = $__butchProfile.SimulateActivityRefreshEvery
+    $script:BUTCH_SimulateActivityRefresh = $__butchProfile.SimulateActivityRefresh
+    $script:BUTCH_SimulateActivityMaxIdleSeconds = $__butchProfile.SimulateActivityMaxIdleSeconds
+    $script:BUTCH_SimulateActivityBackground = $__butchProfile.SimulateActivityBackground
     $script:BUTCH_IsInitialized = $true
     [datetime]$script:BUTCH_InitializedAt = Get-Date
     [bool]$script:BUTCH_IsInitializedFromPrompt = $false

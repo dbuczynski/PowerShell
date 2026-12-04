@@ -5,8 +5,9 @@
 
     .DESCRIPTION
         This function sets up the required module-scoped variables (Credential, HashDestinationPath,
-        TranscriptPath, ADAccountPath, MailTemplate, Signature) that are needed by other functions
-        in the BUTCH module. It should be run before using commands that interact with the BUTCH environment.
+        TranscriptPath, ADAccountPath, MailTemplate, Signature, and SimulateActivity defaults) that are
+        needed by other functions in the BUTCH module. It should be run before using commands that
+        interact with the BUTCH environment.
 
         When re-run, Initialize-BUTCH automatically recalls the configuration from the previous run
         (or saved profile at %APPDATA%\BUTCH\profile.json) and offers the previous values as defaults
@@ -33,6 +34,24 @@
     .PARAMETER Signature
         Sender signature name to place in administrative emails. Defaults to previous value or 'Daniel Buczyński'.
 
+    .PARAMETER SimulateActivityURL
+        Default exact URL used by Start-BUTCH_SimulateActivity when Edge page refreshing is enabled.
+
+    .PARAMETER SimulateActivityBeep
+        Default setting for audio beep on activity reset in Start-BUTCH_SimulateActivity. Defaults to $false.
+
+    .PARAMETER SimulateActivityRefreshEvery
+        Default number of activity resets between Edge page refresh checks in Start-BUTCH_SimulateActivity. Defaults to 3.
+
+    .PARAMETER SimulateActivityRefresh
+        Default setting for enabling Edge page refreshing in Start-BUTCH_SimulateActivity. Defaults to $false.
+
+    .PARAMETER SimulateActivityMaxIdleSeconds
+        Default maximum idle time in seconds for Start-BUTCH_SimulateActivity. Defaults to 60.
+
+    .PARAMETER SimulateActivityBackground
+        Default setting for running Start-BUTCH_SimulateActivity in the background when -Background is omitted. Defaults to $false.
+
     .PARAMETER Silent
         Runs initialization without interactive prompts. Required values are taken from parameters
         or resolved from previous run / saved profile.
@@ -51,9 +70,9 @@
 
     .EXAMPLE
         $cred = Get-Credential
-        Initialize-BUTCH -Silent -Credential $cred -HashDestinationPath "\\server\share$\folder\"
+        Initialize-BUTCH -Silent -Credential $cred -HashDestinationPath "\\server\share$\folder\" -SimulateActivityURL "https://portal.company.com/dashboard" -SimulateActivityRefresh -SimulateActivityRefreshEvery 3 -SimulateActivityBeep -SimulateActivityBackground
 
-        Non-interactive initialization. Omitted parameters use previously stored settings or standard defaults.
+        Non-interactive initialization including SimulateActivity defaults.
 
     .EXAMPLE
         Init-BUTCH
@@ -68,8 +87,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.11.25 16:20
-        Version: 2026.11.25.5
+        Release: 2026.12.4 11:15
+        Version: 2026.12.4.2
         License: MIT
         This function is a part of the BUTCH PowerShell module.
         
@@ -100,6 +119,26 @@
         [string]$Signature,
 
         [Parameter()]
+        [string]$SimulateActivityURL,
+
+        [Parameter()]
+        [switch]$SimulateActivityBeep = $false,
+
+        [Parameter()]
+        [ValidateRange(1, [int]::MaxValue)]
+        [int]$SimulateActivityRefreshEvery = 3,
+
+        [Parameter()]
+        [switch]$SimulateActivityRefresh = $false,
+
+        [Parameter()]
+        [ValidateRange(1, [int]::MaxValue)]
+        [int]$SimulateActivityMaxIdleSeconds = 60,
+
+        [Parameter()]
+        [switch]$SimulateActivityBackground = $false,
+
+        [Parameter()]
         [switch]$Silent,
 
         [Parameter()]
@@ -110,6 +149,37 @@
         $defaultTranscriptPath = Join-Path -Path $([System.Environment]::GetFolderPath("Desktop")) -ChildPath "PS\Transcripts"
         $defaultADAccountPath  = "OU=Users,OU=Server Admins,DC=energy,DC=local"
         $defaultSignature      = "Daniel Buczyński"
+        $defaultSimBeep        = $false
+        $defaultSimRefEvery    = 3
+        $defaultSimRefresh     = $false
+        $defaultSimMaxIdle     = 60
+        $defaultSimBackground  = $false
+
+        function Read-YesNoPrompt {
+            param([string]$Label, [bool]$CurrentValue)
+            $hint = if ($CurrentValue) { "[Y/n] (Enter = Yes)" } else { "[y/N] (Enter = No)" }
+            while ($true) {
+                $ans = Read-Host "$Label $hint"
+                if ([string]::IsNullOrWhiteSpace($ans)) { return $CurrentValue }
+                $t = $ans.Trim().ToLowerInvariant()
+                if ($t -in @('y', 'yes', 'true', '1', 't', 'tak')) { return $true }
+                if ($t -in @('n', 'no', 'false', '0', 'nie')) { return $false }
+                Write-Host "Please enter Y or N (or press Enter to keep current value)." -ForegroundColor Yellow
+            }
+        }
+
+        function Read-PositiveIntPrompt {
+            param([string]$Label, [int]$CurrentValue)
+            while ($true) {
+                $ans = Read-Host "$Label [$CurrentValue] (Enter = keep)"
+                if ([string]::IsNullOrWhiteSpace($ans)) { return $CurrentValue }
+                $parsed = 0
+                if ([int]::TryParse($ans.Trim(), [ref]$parsed) -and $parsed -ge 1) {
+                    return $parsed
+                }
+                Write-Host "Please enter a valid positive integer (>= 1)." -ForegroundColor Yellow
+            }
+        }
 
         # Try to resolve previous configuration from memory or saved profile
         $profileDir  = Join-Path $env:APPDATA 'BUTCH'
@@ -127,18 +197,34 @@
                         $plainPass = [System.Net.NetworkCredential]::new('', $secPass).Password
                     }
                 }
+
+                $pSimUrl     = if ($rawProfile.PSObject.Properties['SimulateActivityURL'])            { [string]$rawProfile.SimulateActivityURL } else { $null }
+                $pSimBeep    = if ($rawProfile.PSObject.Properties['SimulateActivityBeep'])           { [bool]$rawProfile.SimulateActivityBeep } else { $null }
+                $pSimRefEv   = if ($rawProfile.PSObject.Properties['SimulateActivityRefreshEvery'] -and ([int]$rawProfile.SimulateActivityRefreshEvery -ge 1)) { [int]$rawProfile.SimulateActivityRefreshEvery } else { $null }
+                $pSimRefresh = if ($rawProfile.PSObject.Properties['SimulateActivityRefresh'])        { [bool]$rawProfile.SimulateActivityRefresh } else { $null }
+                $pSimMaxIdle = if ($rawProfile.PSObject.Properties['SimulateActivityMaxIdleSeconds'] -and ([int]$rawProfile.SimulateActivityMaxIdleSeconds -ge 1)) { [int]$rawProfile.SimulateActivityMaxIdleSeconds } else { $null }
+                $pSimBg      = if ($rawProfile.PSObject.Properties['SimulateActivityBackground'])     { [bool]$rawProfile.SimulateActivityBackground } else { $null }
+
                 $prevProfile = [PSCustomObject]@{
-                    Username            = [string]$rawProfile.Username
-                    Password            = [string]$plainPass
-                    HashDestinationPath = [string]$rawProfile.HashDestinationPath
-                    TranscriptPath      = [string]$rawProfile.TranscriptPath
-                    ADAccountPath       = [string]$rawProfile.ADAccountPath
-                    MailTemplate        = [string]$rawProfile.MailTemplate
-                    Signature           = [string]$rawProfile.Signature
+                    Username                       = [string]$rawProfile.Username
+                    Password                       = [string]$plainPass
+                    HashDestinationPath            = [string]$rawProfile.HashDestinationPath
+                    TranscriptPath                 = [string]$rawProfile.TranscriptPath
+                    ADAccountPath                  = [string]$rawProfile.ADAccountPath
+                    MailTemplate                   = [string]$rawProfile.MailTemplate
+                    Signature                      = [string]$rawProfile.Signature
+                    SimulateActivityURL            = $pSimUrl
+                    SimulateActivityBeep           = $pSimBeep
+                    SimulateActivityRefreshEvery   = $pSimRefEv
+                    SimulateActivityRefresh        = $pSimRefresh
+                    SimulateActivityMaxIdleSeconds = $pSimMaxIdle
+                    SimulateActivityBackground     = $pSimBg
                 }
             }
             catch {}
         }
+
+        $isMemInit = ($script:BUTCH_IsInitialized -eq $true)
 
         # Candidate defaults: in-memory script:BUTCH_* takes precedence over saved profile file
         $prevUser = if (-not [string]::IsNullOrWhiteSpace($script:BUTCH_Username)) {
@@ -189,6 +275,60 @@
             $defaultSignature
         }
 
+        $prevSimUrl = if (-not [string]::IsNullOrWhiteSpace($script:BUTCH_SimulateActivityURL)) {
+            $script:BUTCH_SimulateActivityURL
+        } elseif ($prevProfile -and -not [string]::IsNullOrWhiteSpace($prevProfile.SimulateActivityURL)) {
+            $prevProfile.SimulateActivityURL
+        } else { $null }
+
+        $prevSimBeep = if ($isMemInit -and ($null -ne $script:BUTCH_SimulateActivityBeep)) {
+            [bool]$script:BUTCH_SimulateActivityBeep
+        } elseif ($prevProfile -and ($null -ne $prevProfile.SimulateActivityBeep)) {
+            [bool]$prevProfile.SimulateActivityBeep
+        } else {
+            $defaultSimBeep
+        }
+
+        $prevSimRefEvery = if ($isMemInit -and ($null -ne $script:BUTCH_SimulateActivityRefreshEvery) -and ([int]$script:BUTCH_SimulateActivityRefreshEvery -ge 1)) {
+            [int]$script:BUTCH_SimulateActivityRefreshEvery
+        } elseif ($prevProfile -and ($null -ne $prevProfile.SimulateActivityRefreshEvery)) {
+            [int]$prevProfile.SimulateActivityRefreshEvery
+        } else {
+            $defaultSimRefEvery
+        }
+
+        $prevSimRefresh = if ($isMemInit -and ($null -ne $script:BUTCH_SimulateActivityRefresh)) {
+            [bool]$script:BUTCH_SimulateActivityRefresh
+        } elseif ($prevProfile -and ($null -ne $prevProfile.SimulateActivityRefresh)) {
+            [bool]$prevProfile.SimulateActivityRefresh
+        } else {
+            $defaultSimRefresh
+        }
+
+        $prevSimMaxIdle = if ($isMemInit -and ($null -ne $script:BUTCH_SimulateActivityMaxIdleSeconds) -and ([int]$script:BUTCH_SimulateActivityMaxIdleSeconds -ge 1)) {
+            [int]$script:BUTCH_SimulateActivityMaxIdleSeconds
+        } elseif ($prevProfile -and ($null -ne $prevProfile.SimulateActivityMaxIdleSeconds)) {
+            [int]$prevProfile.SimulateActivityMaxIdleSeconds
+        } else {
+            $defaultSimMaxIdle
+        }
+
+        $prevSimBackground = if ($isMemInit -and ($null -ne $script:BUTCH_SimulateActivityBackground)) {
+            [bool]$script:BUTCH_SimulateActivityBackground
+        } elseif ($prevProfile -and ($null -ne $prevProfile.SimulateActivityBackground)) {
+            [bool]$prevProfile.SimulateActivityBackground
+        } else {
+            $defaultSimBackground
+        }
+
+        # Resolve effective values before prompts/silent execution (explicit CLI params take priority)
+        $resolvedSimUrl        = if ($PSBoundParameters.ContainsKey('SimulateActivityURL'))            { $SimulateActivityURL } else { $prevSimUrl }
+        $resolvedSimBeep       = if ($PSBoundParameters.ContainsKey('SimulateActivityBeep'))           { [bool]$SimulateActivityBeep } else { $prevSimBeep }
+        $resolvedSimRefEvery   = if ($PSBoundParameters.ContainsKey('SimulateActivityRefreshEvery'))   { [int]$SimulateActivityRefreshEvery } else { $prevSimRefEvery }
+        $resolvedSimRefresh    = if ($PSBoundParameters.ContainsKey('SimulateActivityRefresh'))        { [bool]$SimulateActivityRefresh } else { $prevSimRefresh }
+        $resolvedSimMaxIdle    = if ($PSBoundParameters.ContainsKey('SimulateActivityMaxIdleSeconds')) { [int]$SimulateActivityMaxIdleSeconds } else { $prevSimMaxIdle }
+        $resolvedSimBackground = if ($PSBoundParameters.ContainsKey('SimulateActivityBackground'))     { [bool]$SimulateActivityBackground } else { $prevSimBackground }
+
         if ($Silent) {
             if (-not $Credential) {
                 if (-not [string]::IsNullOrWhiteSpace($prevUser) -and -not [string]::IsNullOrWhiteSpace($prevPass)) {
@@ -211,6 +351,13 @@
             if ([string]::IsNullOrWhiteSpace($ADAccountPath))  { $ADAccountPath = $prevADPath }
             if ([string]::IsNullOrWhiteSpace($MailTemplate))   { $MailTemplate = $prevMail }
             if ([string]::IsNullOrWhiteSpace($Signature))      { $Signature = $prevSig }
+
+            $SimulateActivityURL            = $resolvedSimUrl
+            $SimulateActivityBeep           = [switch]$resolvedSimBeep
+            $SimulateActivityRefreshEvery   = $resolvedSimRefEvery
+            $SimulateActivityRefresh        = [switch]$resolvedSimRefresh
+            $SimulateActivityMaxIdleSeconds = $resolvedSimMaxIdle
+            $SimulateActivityBackground     = [switch]$resolvedSimBackground
         }
         else {
             Write-Host "--- BUTCH Module Initialization ---" -ForegroundColor Cyan
@@ -323,6 +470,44 @@
                 }
             }
 
+            # SimulateActivityURL
+            if (-not [string]::IsNullOrWhiteSpace($resolvedSimUrl)) {
+                $inputSimUrl = Read-Host "Provide SimulateActivityURL [$resolvedSimUrl] (Enter = keep, 'clear' = remove)"
+                if ([string]::IsNullOrWhiteSpace($inputSimUrl)) {
+                    $SimulateActivityURL = $resolvedSimUrl
+                }
+                elseif ($inputSimUrl.Trim() -in @('none', 'clear', '$null', '""', "''")) {
+                    $SimulateActivityURL = $null
+                }
+                else {
+                    $SimulateActivityURL = $inputSimUrl.Trim()
+                }
+            }
+            else {
+                $inputSimUrl = Read-Host "Provide SimulateActivityURL (e.g. https://portal.company.com/dashboard) (Optional)"
+                if (-not [string]::IsNullOrWhiteSpace($inputSimUrl)) {
+                    $SimulateActivityURL = $inputSimUrl.Trim()
+                }
+                else {
+                    $SimulateActivityURL = $null
+                }
+            }
+
+            # SimulateActivityBeep
+            $SimulateActivityBeep = [switch](Read-YesNoPrompt -Label "Enable SimulateActivityBeep?" -CurrentValue $resolvedSimBeep)
+
+            # SimulateActivityRefreshEvery
+            $SimulateActivityRefreshEvery = Read-PositiveIntPrompt -Label "Provide SimulateActivityRefreshEvery (resets between Edge refresh)" -CurrentValue $resolvedSimRefEvery
+
+            # SimulateActivityRefresh
+            $SimulateActivityRefresh = [switch](Read-YesNoPrompt -Label "Enable SimulateActivityRefresh (Edge auto-refresh)?" -CurrentValue $resolvedSimRefresh)
+
+            # SimulateActivityMaxIdleSeconds
+            $SimulateActivityMaxIdleSeconds = Read-PositiveIntPrompt -Label "Provide SimulateActivityMaxIdleSeconds" -CurrentValue $resolvedSimMaxIdle
+
+            # SimulateActivityBackground
+            $SimulateActivityBackground = [switch](Read-YesNoPrompt -Label "Enable SimulateActivityBackground by default?" -CurrentValue $resolvedSimBackground)
+
             # Credential
             if ($Credential) {
                 $username = $Credential.UserName
@@ -363,16 +548,22 @@
             $password = $Credential.GetNetworkCredential().Password
 
             # Save to module-scoped variables
-            $script:BUTCH_Username              = $username
-            $script:BUTCH_Password              = $password
-            $script:BUTCH_HashDestinationPath   = $HashDestinationPath
-            $script:BUTCH_TranscriptPath        = $TranscriptPath
-            $script:BUTCH_ADAccountPath         = $ADAccountPath
-            $script:BUTCH_MailTemplate          = $MailTemplate
-            $script:BUTCH_Signature             = $Signature
-            [datetime]$script:BUTCH_InitializedAt       = Get-Date
-            [bool]$script:BUTCH_IsInitializedFromPrompt = (-not $Silent)
-            $script:BUTCH_IsInitialized         = $true
+            $script:BUTCH_Username                       = $username
+            $script:BUTCH_Password                       = $password
+            $script:BUTCH_HashDestinationPath            = $HashDestinationPath
+            $script:BUTCH_TranscriptPath                 = $TranscriptPath
+            $script:BUTCH_ADAccountPath                  = $ADAccountPath
+            $script:BUTCH_MailTemplate                   = $MailTemplate
+            $script:BUTCH_Signature                      = $Signature
+            $script:BUTCH_SimulateActivityURL            = $SimulateActivityURL
+            $script:BUTCH_SimulateActivityBeep           = [bool]$SimulateActivityBeep
+            $script:BUTCH_SimulateActivityRefreshEvery   = [int]$SimulateActivityRefreshEvery
+            $script:BUTCH_SimulateActivityRefresh        = [bool]$SimulateActivityRefresh
+            $script:BUTCH_SimulateActivityMaxIdleSeconds = [int]$SimulateActivityMaxIdleSeconds
+            $script:BUTCH_SimulateActivityBackground     = [bool]$SimulateActivityBackground
+            [datetime]$script:BUTCH_InitializedAt        = Get-Date
+            [bool]$script:BUTCH_IsInitializedFromPrompt  = (-not $Silent)
+            $script:BUTCH_IsInitialized                  = $true
 
             Write-Verbose "BUTCH module initialized successfully with user: $username"
         }
@@ -394,14 +585,20 @@
             $encryptedPassword = $Credential.Password | ConvertFrom-SecureString   # DPAPI, no key = user+machine bound
             
             @{
-                Username            = $script:BUTCH_Username
-                PasswordEncrypted   = $encryptedPassword
-                HashDestinationPath = $script:BUTCH_HashDestinationPath
-                TranscriptPath      = $script:BUTCH_TranscriptPath
-                ADAccountPath       = $script:BUTCH_ADAccountPath
-                MailTemplate        = $script:BUTCH_MailTemplate
-                Signature           = $script:BUTCH_Signature
-                SavedAt             = (Get-Date -Format 'o')
+                Username                       = $script:BUTCH_Username
+                PasswordEncrypted              = $encryptedPassword
+                HashDestinationPath            = $script:BUTCH_HashDestinationPath
+                TranscriptPath                 = $script:BUTCH_TranscriptPath
+                ADAccountPath                  = $script:BUTCH_ADAccountPath
+                MailTemplate                   = $script:BUTCH_MailTemplate
+                Signature                      = $script:BUTCH_Signature
+                SimulateActivityURL            = $script:BUTCH_SimulateActivityURL
+                SimulateActivityBeep           = $script:BUTCH_SimulateActivityBeep
+                SimulateActivityRefreshEvery   = $script:BUTCH_SimulateActivityRefreshEvery
+                SimulateActivityRefresh        = $script:BUTCH_SimulateActivityRefresh
+                SimulateActivityMaxIdleSeconds = $script:BUTCH_SimulateActivityMaxIdleSeconds
+                SimulateActivityBackground     = $script:BUTCH_SimulateActivityBackground
+                SavedAt                        = (Get-Date -Format 'o')
             } | ConvertTo-Json | Set-Content -Path $profilePath -Encoding UTF8
 
             Write-Verbose "Profile saved at: $profilePath"

@@ -52,11 +52,13 @@
         Default is 2 (checks and refreshes on every second activity reset). Value must be at least 1.
 
     .PARAMETER Beep
-        Generates a short audio beep each time the idle activity counter is reset by the script.
+        Generates a short audio beep (800 Hz, 150 ms) on standard activity resets, or a double high-pitched beep (2x 4200 Hz, 150 ms) on resets that trigger a Microsoft Edge page refresh.
+        If omitted, defaults to the value configured in Initialize-BUTCH (SimulateActivityBeep).
 
     .PARAMETER Background
         Runs the activity simulation process in the background as a detached hidden process and returns control to the console.
         If a background instance is already active, the function takes no action.
+        If explicitly specified (e.g., -Background or -Background:$false), the SimulateActivityBackground setting from Initialize-BUTCH is ignored; otherwise, the value from Initialize-BUTCH is applied.
 
     .PARAMETER Break
         Terminates all instances of Start-BUTCH_SimulateActivity currently running in the background.
@@ -93,8 +95,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.12.4 10:05
-        Version: 2026.12.4.1
+        Release: 2026.12.4 11:15
+        Version: 2026.12.4.2
         License: MIT
         This function is a part of the BUTCH PowerShell module.
 
@@ -243,10 +245,37 @@
         return
     }
 
+    # Resolve defaults from Initialize-BUTCH when parameters were not explicitly provided
+    $initSimUrl     = Get-Variable -Name 'BUTCH_SimulateActivityURL'            -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $initSimBeep    = Get-Variable -Name 'BUTCH_SimulateActivityBeep'           -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $initSimRefEv   = Get-Variable -Name 'BUTCH_SimulateActivityRefreshEvery'   -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $initSimRefresh = Get-Variable -Name 'BUTCH_SimulateActivityRefresh'        -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $initSimMaxIdle = Get-Variable -Name 'BUTCH_SimulateActivityMaxIdleSeconds' -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $initSimBg      = Get-Variable -Name 'BUTCH_SimulateActivityBackground'     -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+
+    if (-not $PSBoundParameters.ContainsKey('URL') -and -not [string]::IsNullOrWhiteSpace($initSimUrl)) {
+        $URL = [string]$initSimUrl
+    }
+    if (-not $PSBoundParameters.ContainsKey('Beep') -and ($null -ne $initSimBeep)) {
+        $Beep = [switch]([bool]$initSimBeep)
+    }
+    if (-not $PSBoundParameters.ContainsKey('RefreshEvery') -and ($null -ne $initSimRefEv) -and ([int]$initSimRefEv -ge 1)) {
+        $RefreshEvery = [int]$initSimRefEv
+    }
+    if (-not $PSBoundParameters.ContainsKey('Refresh') -and ($null -ne $initSimRefresh)) {
+        $Refresh = [switch]([bool]$initSimRefresh)
+    }
+    if (-not $PSBoundParameters.ContainsKey('MaxIdleSeconds') -and ($null -ne $initSimMaxIdle) -and ([int]$initSimMaxIdle -ge 1)) {
+        $MaxIdleSeconds = [int]$initSimMaxIdle
+    }
+    if (-not $PSBoundParameters.ContainsKey('Background') -and ($null -ne $initSimBg)) {
+        $Background = [switch]([bool]$initSimBg)
+    }
+
     # Validate -Refresh and -URL parameters
     if ($Refresh) {
         if ([string]::IsNullOrWhiteSpace($URL)) {
-            throw "Parameter -URL is required when -Refresh is specified."
+            throw "Parameter -URL is required when -Refresh is specified (provide -URL or set SimulateActivityURL via Initialize-BUTCH)."
         }
         $URL = $URL.Trim()
         if ($URL -notmatch '^[a-zA-Z][a-zA-Z0-9+\-.]*://') {
@@ -258,7 +287,7 @@
             throw "Parameter -URL value '$URL' is not a valid absolute URL."
         }
     }
-    elseif (-not [string]::IsNullOrWhiteSpace($URL)) {
+    elseif ($PSBoundParameters.ContainsKey('URL') -and -not [string]::IsNullOrWhiteSpace($URL)) {
         Write-Warning "Parameter -URL was provided without -Refresh. Edge tab refreshing is disabled unless -Refresh is also specified."
     }
 
@@ -1109,11 +1138,23 @@ try {
                 $resetCount++
                 $idleSeconds = 0
 
+                $isRefreshReset = $EnableRefresh -and ($resetCount % $RefreshEvery -eq 0)
+
                 if ($EnableBeep) {
-                    try { [console]::Beep(800, 150) } catch {}
+                    try {
+                        if ($isRefreshReset) {
+                            [console]::Beep(4200, 150)
+                            Start-Sleep -Milliseconds 100
+                            [console]::Beep(4200, 150)
+                        }
+                        else {
+                            [console]::Beep(800, 150)
+                        }
+                    }
+                    catch {}
                 }
 
-                if ($EnableRefresh -and ($resetCount % $RefreshEvery -eq 0)) {
+                if ($isRefreshReset) {
                     try { Invoke-EdgeTabRefresh -TargetUrl $targetUrl | Out-Null } catch {}
                 }
             }
@@ -1270,11 +1311,23 @@ finally {
                     $resetCount++
                     $idleSeconds = 0
 
+                    $isRefreshReset = $Refresh -and ($resetCount % $RefreshEvery -eq 0)
+
                     if ($Beep) {
-                        try { [console]::Beep(800, 150) } catch {}
+                        try {
+                            if ($isRefreshReset) {
+                                [console]::Beep(4200, 150)
+                                Start-Sleep -Milliseconds 100
+                                [console]::Beep(4200, 150)
+                            }
+                            else {
+                                [console]::Beep(800, 150)
+                            }
+                        }
+                        catch {}
                     }
 
-                    if ($Refresh -and ($resetCount % $RefreshEvery -eq 0)) {
+                    if ($isRefreshReset) {
                         try {
                             $wasFound = Invoke-EdgeTabRefresh -TargetUrl $URL
                             $refreshCount++
