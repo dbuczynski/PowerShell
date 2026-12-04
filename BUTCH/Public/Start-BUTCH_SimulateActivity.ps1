@@ -20,8 +20,8 @@
         When -Refresh is enabled:
         - Every Nth idle activity reset (controlled by -RefreshEvery, default 2), the script inspects Microsoft Edge windows belonging exclusively to the Default profile (ignoring all other profiles).
         - It searches across all tabs (at any position) in Default-profile Edge windows for an exact match to -URL.
-        - If found, the matching tab is selected, the Edge window is brought to the foreground (on top), and the page is refreshed.
-        - If the URL is not open in any Default-profile Edge window, Microsoft Edge is launched with the Default profile on the primary monitor, brought to the foreground, and navigated to -URL.
+        - If found, the matching tab is selected, the Edge window is moved to the primary monitor, maximized, brought to the foreground (on top), and the page is refreshed.
+        - If the URL is not open in any Default-profile Edge window, Microsoft Edge is launched with the Default profile on the primary monitor, maximized, brought to the foreground, and navigated to -URL.
 
     .PARAMETER MaxIdleSeconds
         The maximum duration in seconds that the system is permitted to remain idle before resetting the inactivity timer.
@@ -95,8 +95,8 @@
 
     .NOTES
         Author: DanielBuczynski@gmail.com
-        Release: 2026.12.4 11:15
-        Version: 2026.12.4.2
+        Release: 2026.12.4 11:40
+        Version: 2026.12.4.4
         License: MIT
         This function is a part of the BUTCH PowerShell module.
 
@@ -417,6 +417,7 @@ public class $edgeWin32ClassName {
     [DllImport("ole32.dll")]
     public static extern int PropVariantClear(ref PROPVARIANT pvar);
 
+    public const int SW_MAXIMIZE = 3;
     public const int SW_SHOWNOACTIVATE = 4;
     public const int SW_SHOW = 5;
     public const int SW_MINIMIZE = 6;
@@ -538,44 +539,28 @@ public class $edgeWin32ClassName {
         }
     }
 
-    public static void MoveToPrimaryScreen(IntPtr hWnd) {
+    public static void MoveToPrimaryScreenAndMaximize(IntPtr hWnd) {
         if (hWnd == IntPtr.Zero) return;
 
         IntPtr primaryMon = MonitorFromPoint(new POINT { X = 0, Y = 0 }, MONITOR_DEFAULTTOPRIMARY);
         IntPtr currentMon = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
-        if (currentMon == primaryMon) return;
 
-        MONITORINFO mi = new MONITORINFO();
-        mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
-        if (!GetMonitorInfo(primaryMon, ref mi)) return;
+        if (currentMon != primaryMon) {
+            MONITORINFO mi = new MONITORINFO();
+            mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+            if (GetMonitorInfo(primaryMon, ref mi)) {
+                if (IsIconic(hWnd) || IsZoomed(hWnd)) {
+                    ShowWindow(hWnd, SW_RESTORE);
+                }
 
-        bool wasMaximized = IsZoomed(hWnd);
-        if (IsIconic(hWnd) || wasMaximized) {
-            ShowWindow(hWnd, SW_RESTORE);
-        }
-
-        RECT rect;
-        int workW = mi.rcWork.Right - mi.rcWork.Left;
-        int workH = mi.rcWork.Bottom - mi.rcWork.Top;
-        int winW = Math.Min(1280, workW);
-        int winH = Math.Min(800, workH);
-
-        if (GetWindowRect(hWnd, out rect)) {
-            int curW = rect.Right - rect.Left;
-            int curH = rect.Bottom - rect.Top;
-            if (curW > 200 && curH > 200) {
-                winW = Math.Min(curW, workW);
-                winH = Math.Min(curH, workH);
+                int workW = mi.rcWork.Right - mi.rcWork.Left;
+                int workH = mi.rcWork.Bottom - mi.rcWork.Top;
+                SetWindowPos(hWnd, IntPtr.Zero, mi.rcWork.Left, mi.rcWork.Top, workW, workH, SWP_NOZORDER | SWP_SHOWWINDOW);
+                System.Threading.Thread.Sleep(50);
             }
         }
 
-        int newX = mi.rcWork.Left + Math.Max(0, (workW - winW) / 2);
-        int newY = mi.rcWork.Top + Math.Max(0, (workH - winH) / 2);
-        SetWindowPos(hWnd, IntPtr.Zero, newX, newY, winW, winH, SWP_NOZORDER | SWP_SHOWWINDOW);
-
-        if (wasMaximized) {
-            ShowWindow(hWnd, 3); // SW_MAXIMIZE
-        }
+        ShowWindow(hWnd, SW_MAXIMIZE);
     }
 
     public static void SendF5() {
@@ -828,6 +813,7 @@ function Invoke-EdgePageRefresh {
         [IntPtr]$Hwnd,
         [System.Windows.Automation.AutomationElement]$RefreshButton
     )
+    $script:EdgeWin32Type::MoveToPrimaryScreenAndMaximize($Hwnd)
     $script:EdgeWin32Type::ForceForeground($Hwnd)
     Start-Sleep -Milliseconds 120
 
@@ -985,7 +971,7 @@ function Invoke-EdgeTabRefresh {
     }
 
     if ($newHwnd -ne [IntPtr]::Zero) {
-        $script:EdgeWin32Type::MoveToPrimaryScreen($newHwnd)
+        $script:EdgeWin32Type::MoveToPrimaryScreenAndMaximize($newHwnd)
         $script:EdgeWin32Type::ForceForeground($newHwnd)
     }
 
